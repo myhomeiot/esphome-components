@@ -2,10 +2,10 @@
 
 #include <esp_gap_ble_api.h>
 #include "esphome/core/log.h"
+#include "esphome/components/ble_device_base/ble_device.h"
 #include "myhomeiot_ble_client.h"
 
-namespace esphome {
-namespace myhomeiot_ble_client {
+namespace esphome::myhomeiot_ble_client {
 
 static const char *const TAG = "myhomeiot_ble_client";
 
@@ -14,10 +14,11 @@ void MyHomeIOT_BLEClient::setup() {
 }
 
 void MyHomeIOT_BLEClient::dump_config() {
+  char service_uuid_buf[esphome::ble_device_base::UUID_STR_LEN];
   ESP_LOGCONFIG(TAG, "MyHomeIOT BLE Client");
-  ESP_LOGCONFIG(TAG, "  MAC address: %s", to_string(this->address_).c_str());
-  ESP_LOGCONFIG(TAG, "  Service UUID: %s", this->service_uuid_.to_string().c_str());
-  ESP_LOGCONFIG(TAG, "  Characteristic UUID: %s", this->char_uuid_.to_string().c_str());
+  ESP_LOGCONFIG(TAG, "  MAC address: %s", this->to_string(this->address_).c_str());
+  ESP_LOGCONFIG(TAG, "  Service UUID: %s", this->service_uuid_.to_str(service_uuid_buf));
+  ESP_LOGCONFIG(TAG, "  Characteristic UUID: %s", this->char_uuid_.to_str(service_uuid_buf));
   LOG_UPDATE_INTERVAL(this);
 }
 
@@ -74,6 +75,7 @@ bool MyHomeIOT_BLEClient::parse_device(const esp32_ble_tracker::ESPBTDevice &dev
 
 bool MyHomeIOT_BLEClient::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_t esp_gattc_if,
   esp_ble_gattc_cb_param_t *param) {
+  char service_uuid_buf[esphome::ble_device_base::UUID_STR_LEN];
   switch (event) {
     case ESP_GATTC_OPEN_EVT: {
       if (memcmp(param->open.remote_bda, this->remote_bda_, sizeof(this->remote_bda_)) != 0)
@@ -127,7 +129,7 @@ bool MyHomeIOT_BLEClient::gattc_event_handler(esp_gattc_cb_event_t event, esp_ga
         : esp32_ble_tracker::ESPBTUUID::from_raw(param->search_res.srvc_id.uuid.uuid.uuid128);
       if (uuid == this->service_uuid_) {
         ESP_LOGD(TAG, "[%s] SEARCH_RES_EVT service (%s) found", to_string(this->address_).c_str(),
-          this->service_uuid_.to_string().c_str());
+          this->service_uuid_.to_str(service_uuid_buf));
         this->start_handle_ = param->search_res.start_handle;
         this->end_handle_ = param->search_res.end_handle;
       }
@@ -141,7 +143,7 @@ bool MyHomeIOT_BLEClient::gattc_event_handler(esp_gattc_cb_event_t event, esp_ga
       if (this->start_handle_ == ESP_GATT_ILLEGAL_HANDLE)
       {
         ESP_LOGE(TAG, "[%s] SEARCH_CMPL_EVT service (%s) not found", to_string(this->address_).c_str(),
-          this->service_uuid_.to_string().c_str());
+          this->service_uuid_.to_str(service_uuid_buf));
         report_error();
         break;
       }
@@ -164,7 +166,7 @@ bool MyHomeIOT_BLEClient::gattc_event_handler(esp_gattc_cb_event_t event, esp_ga
 
         if (this->char_uuid_ == esp32_ble_tracker::ESPBTUUID::from_uuid(result.uuid)) {
           ESP_LOGD(TAG, "[%s] SEARCH_CMPL_EVT char (%s) found", to_string(this->address_).c_str(),
-            this->char_uuid_.to_string().c_str());
+            this->char_uuid_.to_str(service_uuid_buf));
           this->char_handle_ = result.char_handle;
 
           if (auto status = esp_ble_gattc_read_char(ble_host_->gattc_if, this->conn_id_, 
@@ -180,7 +182,7 @@ bool MyHomeIOT_BLEClient::gattc_event_handler(esp_gattc_cb_event_t event, esp_ga
       if (this->char_handle_ == ESP_GATT_ILLEGAL_HANDLE)
       {
         ESP_LOGE(TAG, "[%s] SEARCH_CMPL_EVT char (%s) not found", to_string(this->address_).c_str(),
-          this->char_uuid_.to_string().c_str());
+          this->char_uuid_.to_str(service_uuid_buf));
         report_error();
       }
       break;
@@ -213,7 +215,6 @@ std::string MyHomeIOT_BLEClient::to_string(uint64_t address) const {
   return std::string(buffer);
 }
 
-}  // namespace myhomeiot_ble_client
-}  // namespace esphome
+}  // namespace esphome::myhomeiot_ble_client
 
 #endif
